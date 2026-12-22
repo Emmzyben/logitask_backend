@@ -13,6 +13,7 @@ import exportRoutes from './routes/exports';
 import { setSocketIO } from './services/notifications';
 import { startReminderJobs } from './jobs/reminders';
 import { uploadRoot } from './lib/uploadStorage';
+import { prisma } from './lib/prisma';
 
 dotenv.config();
 
@@ -63,7 +64,25 @@ app.use((error: any, _req: express.Request, res: express.Response, _next: expres
 });
 
 const PORT = Number(process.env.PORT || 5000);
-server.listen(PORT, '0.0.0.0', () => {
-  console.log(`Server listening on 0.0.0.0:${PORT}`);
-  startReminderJobs();
-});
+
+async function startServer() {
+  try {
+    await prisma.$connect();
+  } catch (error) {
+    console.error('Failed to connect to the database during startup:', error);
+    try {
+      await prisma.$disconnect();
+    } catch (disconnectError) {
+      console.error('Failed to disconnect Prisma after startup failure:', disconnectError);
+    }
+    process.exitCode = 1;
+    return;
+  }
+
+  server.listen(PORT, '0.0.0.0', () => {
+    console.log(`Server listening on 0.0.0.0:${PORT}`);
+    startReminderJobs();
+  });
+}
+
+void startServer();
